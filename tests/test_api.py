@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
+import procurement_invoice_intelligence.api as api_module
 from procurement_invoice_intelligence.api import create_app
 from procurement_invoice_intelligence.models import InvoiceLineItem, InvoiceRecord
 from procurement_invoice_intelligence.pipeline import InvoiceProcessingResult
@@ -562,3 +563,59 @@ def test_readiness_returns_503_when_dependency_fails():
     assert response.json()["status"] == "degraded"
     assert response.json()["checks"]["database"].startswith("unavailable")
     assert response.json()["checks"]["vector_store"] == "ok"
+
+
+def test_application_owned_resources_close_on_shutdown(monkeypatch):
+    closed = {"vector_store": False, "client": False}
+
+    services = SimpleNamespace(
+        repository=SimpleNamespace(
+            find_by_invoice_number=lambda number: None,
+            find_by_vendor=lambda name: [],
+        ),
+        invoice_pipeline=SimpleNamespace(),
+        document_ingestion=SimpleNamespace(),
+        retrieval_service=SimpleNamespace(),
+        rag=SimpleNamespace(ask=lambda **kwargs: None),
+        vector_store=SimpleNamespace(close=lambda: closed.update(vector_store=True)),
+        client=SimpleNamespace(close=lambda: closed.update(client=True)),
+        conversation_store=None,
+    )
+
+    monkeypatch.setattr(
+        api_module,
+        "create_application_services",
+        lambda configuration: services,
+    )
+
+    app = api_module.create_app(settings=Settings())
+
+    with TestClient(app):
+        assert closed == {"vector_store": False, "client": False}
+
+    assert closed == {"vector_store": True, "client": True}
+
+
+def test_injected_resources_are_not_closed_on_shutdown():
+    closed = {"vector_store": False, "client": False}
+
+    services = SimpleNamespace(
+        repository=SimpleNamespace(
+            find_by_invoice_number=lambda number: None,
+            find_by_vendor=lambda name: [],
+        ),
+        invoice_pipeline=SimpleNamespace(),
+        document_ingestion=SimpleNamespace(),
+        retrieval_service=SimpleNamespace(),
+        rag=SimpleNamespace(ask=lambda **kwargs: None),
+        vector_store=SimpleNamespace(close=lambda: closed.update(vector_store=True)),
+        client=SimpleNamespace(close=lambda: closed.update(client=True)),
+        conversation_store=None,
+    )
+
+    app = api_module.create_app(settings=Settings(), services=services)
+
+    with TestClient(app):
+        assert closed == {"vector_store": False, "client": False}
+
+    assert closed == {"vector_store": False, "client": False}

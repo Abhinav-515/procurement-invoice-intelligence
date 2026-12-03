@@ -135,6 +135,11 @@ def create_application_services(
         vector_store=vector_store,
         repository=repository,
         client=client,
-        agent=AgentService(repository=repository, rag=rag),
+        agent=AgentService(
+            repository=repository,
+            rag=rag,
+            llm_client=client,
+            model=configuration.llm_model,
+        ),
         conversation_store=conversation_store,
     )

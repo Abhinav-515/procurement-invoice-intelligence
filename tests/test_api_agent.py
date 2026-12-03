@@ -6,7 +6,15 @@ from fastapi.testclient import TestClient
 
 from procurement_invoice_intelligence.agent import AgentResponse, Route
 from procurement_invoice_intelligence.rag import RAGError
-from tests.test_agent import build_service
+from procurement_invoice_intelligence.storage.conversation_store import (
+    ConversationStore,
+)
+from tests.test_agent import (
+    FakeToolCallingClient,
+    build_service,
+    make_completion,
+    make_tool_call,
+)
 from tests.test_api import create_test_app
 
 
@@ -114,3 +122,67 @@ def test_agent_endpoint_returns_503_when_agent_is_not_configured() -> None:
         response = client.post("/agent/ask", json={"question": "Anything"})
 
     assert response.status_code == 503
+
+
+def test_agent_stream_endpoint_persists_tool_answer_to_conversation(
+    tmp_path: Path,
+) -> None:
+    service, _ = build_service(tmp_path)
+    service.llm_client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content=None,
+                    tool_calls=[
+                        make_tool_call(
+                            "lookup_invoice",
+                            '{"invoice_number":"INV-9999"}',
+                        )
+                    ],
+                )
+            ),
+            make_completion(
+                SimpleNamespace(
+                    content="No stored invoice was found.",
+                    tool_calls=None,
+                )
+            ),
+        ]
+    )
+    service.model = "test-model"
+
+    conversation_id = "tool-stream-test"
+    question = "Find the stored invoice record in the procurement database"
+    store = ConversationStore(":memory:")
+    services = SimpleNamespace(
+        agent=service,
+        repository=service.repository,
+        conversation_store=store,
+    )
+
+    with TestClient(create_test_app(services)) as client:
+        response = client.post(
+            "/agent/ask/stream",
+            json={
+                "question": question,
+                "conversation_id": conversation_id,
+            },
+        )
+
+        history_response = client.get(f"/conversations/{conversation_id}")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "event: route" in response.text
+    assert "event: delta" in response.text
+    assert "event: done" in response.text
+    assert "No stored invoice was found." in response.text
+
+    assert history_response.status_code == 200
+    turns = history_response.json()["turns"]
+    assert len(turns) == 2
+    assert turns[0]["role"] == "user"
+    assert turns[0]["content"] == question
+    assert turns[1]["role"] == "assistant"
+    assert turns[1]["content"] == "No stored invoice was found."
+    assert turns[1]["route"] == "retrieve"

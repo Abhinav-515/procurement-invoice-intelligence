@@ -8,7 +8,7 @@ flowchart TD
 
     API --> IR["Invoice Processing"]
     API --> RAG["Procurement Q&A"]
-    API --> AG["Agent and Tool Router"]
+    API --> AG["Agent Service"]
 
     IR --> PARSE["Document Parser"]
     PARSE --> EXT["LLM Structured Extraction"]
@@ -30,11 +30,21 @@ flowchart TD
     LLM --> CIT["Citation Validation"]
     CIT --> RESP["Grounded Response"]
 
-    AG --> TOOLS["Deterministic Tools"]
-    TOOLS --> LOOKUP["Invoice / Vendor Lookup"]
-    TOOLS --> CALC["Financial Calculations"]
-    LOOKUP --> SQL
+    AG --> ROUTER["Deterministic Safety Router"]
+    ROUTER --> DET["Deterministic Routes"]
+    DET --> VLOOK["Invoice / Vendor Lookup"]
+    DET --> CALC["Financial Calculations"]
+    VLOOK --> SQL
     CALC --> SQL
+
+    ROUTER -->|"RETRIEVE route only"| PLAN["LLM Tool Planner"]
+    PLAN --> VALIDATE["Pydantic Argument Validation"]
+    VALIDATE --> ALLOW["Explicit Tool Allowlist"]
+    ALLOW --> READ["Read-only Invoice Tools"]
+    READ --> SQL
+    READ -->|"Tool result"| PLAN
+    PLAN -->|"No tool or safe fallback"| RAG
+    PLAN -->|"Final tool-based answer"| API
 
     RESP --> API
     SQL --> API
@@ -62,7 +72,7 @@ flowchart TD
 | Hybrid Retriever | Combines lexical and dense search results |
 | LLM Answer Generation | Produces evidence-grounded answers |
 | Citation Validation | Checks references to retrieved evidence |
-| Deterministic Tools | Performs lookups and financial calculations |
+| Deterministic Tools | Performs invoice/vendor lookups and financial calculations; eligible LLM-planned invoice tools use a strict allowlist |
 | Evaluation Suite | Tests extraction, retrieval, answers, and tools |
 
 ## 3. Main Data Flows
@@ -86,17 +96,21 @@ flowchart TD
 6. Citation validation checks the supporting references.
 7. The API returns the grounded answer.
 
-### Flow C — Deterministic Tools
+### Flow C - Agent Routing and Tool Execution
 
-1. User asks for an invoice or vendor lookup.
-2. The agent selects an appropriate deterministic tool.
-3. The tool queries SQLite or performs a calculation.
-4. The result is returned through the API.
+1. The deterministic router classifies the request and refuses unsupported payment, approval, or release actions.
+2. Explicit invoice/vendor requests and financial calculations use their deterministic routes.
+3. For eligible general questions routed to `RETRIEVE`, the LLM may select only `lookup_invoice` or `query_invoices`.
+4. Pydantic validates tool arguments, and an explicit allowlist controls which read-only tools can execute.
+5. Tool results are returned to the LLM for a response; when no tool is selected or planning safely falls back, the request continues through grounded RAG.
+6. The API returns the response.
 
 ## 4. Design Boundaries
 
 - LLMs handle language understanding and structured extraction.
-- Python performs deterministic validation and financial calculations.
+- Python performs deterministic validation and financial calculations; Pydantic validates LLM tool arguments before allowlisted execution.
+- LLM tool planning is limited to read-only invoice lookup and structured invoice queries on the `RETRIEVE` route.
+- The agent cannot execute arbitrary tools, payments, approvals, releases, or record modifications.
 - SQLite is the source of truth for structured records.
 - Qdrant and BM25 support document retrieval.
 - Answers must not invent supporting evidence.

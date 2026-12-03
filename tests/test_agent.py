@@ -1,4 +1,6 @@
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -284,3 +286,336 @@ def test_service_rejects_non_positive_top_k(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError):
         AgentService(repository=repository, rag=FakeRAG(), top_k=0)
+
+
+def make_tool_call(name: str, arguments: str):
+    return SimpleNamespace(
+        id="call_test_1",
+        function=SimpleNamespace(name=name, arguments=arguments),
+    )
+
+
+class FakeToolCallingClient:
+    def __init__(self, responses):
+        self.responses = iter(responses)
+        self.requests = []
+
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    def create(self, **kwargs):
+        self.requests.append(kwargs)
+        return next(self.responses)
+
+
+def make_completion(message):
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+def test_llm_tool_lookup_returns_tool_result(tmp_path: Path) -> None:
+    service, _ = build_service(tmp_path)
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content=None,
+                    tool_calls=[
+                        make_tool_call(
+                            "lookup_invoice", '{"invoice_number":"INV-9999"}'
+                        )
+                    ],
+                )
+            ),
+            make_completion(
+                SimpleNamespace(
+                    content="No stored invoice was found.",
+                    tool_calls=None,
+                )
+            ),
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("Look up invoice INV-9999")
+
+    assert response is not None
+    assert response.answer_source == "tool"
+    assert response.message == "No stored invoice was found."
+    assert response.data["tool_results"][0]["tool"] == "lookup_invoice"
+    assert response.data["tool_results"][0]["result"]["found"] is False
+    assert len(client.requests) == 2
+
+
+def test_llm_tool_query_returns_tool_result(tmp_path: Path) -> None:
+    service, _ = build_service(tmp_path)
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content=None,
+                    tool_calls=[make_tool_call("query_invoices", "{}")],
+                )
+            ),
+            make_completion(
+                SimpleNamespace(
+                    content="The invoice search completed.",
+                    tool_calls=None,
+                )
+            ),
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("Search the stored invoice records")
+
+    assert response is not None
+    assert response.answer_source == "tool"
+    assert response.data["tool_results"][0]["tool"] == "query_invoices"
+    assert response.data["tool_results"][0]["result"]["matched_count"] == 7
+
+
+def test_llm_tool_rejects_invalid_arguments(tmp_path: Path) -> None:
+    service, _ = build_service(tmp_path)
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content=None,
+                    tool_calls=[
+                        make_tool_call(
+                            "lookup_invoice",
+                            '{"invoice_number":"","unexpected":"value"}',
+                        )
+                    ],
+                )
+            ),
+            make_completion(
+                SimpleNamespace(
+                    content="The invoice lookup arguments were invalid.",
+                    tool_calls=None,
+                )
+            ),
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("Look up an invoice")
+
+    assert response is None
+    tool_message = client.requests[1]["messages"][-1]
+    assert '"error"' in tool_message["content"]
+
+
+def test_llm_tool_rejects_unknown_tool(tmp_path: Path) -> None:
+    service, _ = build_service(tmp_path)
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content=None,
+                    tool_calls=[make_tool_call("delete_invoice", "{}")],
+                )
+            ),
+            make_completion(
+                SimpleNamespace(
+                    content="That operation is not permitted.",
+                    tool_calls=None,
+                )
+            ),
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("Search invoice records")
+
+    assert response is None
+    tool_message = client.requests[1]["messages"][-1]
+    assert '"error"' in tool_message["content"]
+
+
+def test_llm_tool_falls_back_when_model_requests_no_tool(
+    tmp_path: Path,
+) -> None:
+    service, _ = build_service(tmp_path)
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content="A direct unsupported answer.",
+                    tool_calls=None,
+                )
+            )
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("What is the payment policy?")
+
+    assert response is None
+    assert len(client.requests) == 1
+
+
+def test_deterministic_refusal_prevents_llm_tool_calling(
+    tmp_path: Path,
+) -> None:
+    service, _ = build_service(tmp_path)
+    client = FakeToolCallingClient([])
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service.answer("Approve invoice INV-5501")
+
+    assert response.route == Route.REFUSE
+    assert response.answer_source == "refusal"
+    assert client.requests == []
+
+
+def test_stream_answer_uses_llm_tool_result(tmp_path: Path) -> None:
+    service, rag = build_service(tmp_path)
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content=None,
+                    tool_calls=[
+                        make_tool_call(
+                            "lookup_invoice",
+                            '{"invoice_number":"INV-9999"}',
+                        )
+                    ],
+                )
+            ),
+            make_completion(
+                SimpleNamespace(
+                    content="No stored invoice was found.",
+                    tool_calls=None,
+                )
+            ),
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    events = list(
+        service.stream_answer(
+            "Find the stored invoice record in the procurement database"
+        )
+    )
+
+    assert [event.event for event in events] == ["route", "delta", "done"]
+    assert events[0].route == Route.RETRIEVE
+    assert events[1].delta == "No stored invoice was found."
+    assert events[2].response is not None
+    assert events[2].response.answer_source == "tool"
+    assert events[2].response.data["tool_results"][0]["tool"] == "lookup_invoice"
+    assert rag.calls == []
+
+
+def test_stream_answer_falls_back_to_rag_when_no_tool_is_requested(
+    tmp_path: Path,
+) -> None:
+    service, rag = build_service(tmp_path)
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content="No tool needed.",
+                    tool_calls=None,
+                )
+            )
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    events = list(service.stream_answer("What is the payment policy?"))
+
+    assert events[0].event == "route"
+    assert events[-1].event == "done"
+    assert events[-1].response is not None
+    assert events[-1].response.answer_source == "documents"
+    assert rag.calls == [("What is the payment policy?", 3)]
+
+
+def test_llm_tool_falls_back_when_client_raises(tmp_path: Path) -> None:
+    service, _ = build_service(tmp_path)
+    client = FakeToolCallingClient([])
+    create_mock = Mock(side_effect=RuntimeError("LLM unavailable"))
+    client.chat.completions.create = create_mock
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("Search stored invoice records")
+
+    assert response is None
+    create_mock.assert_called_once()
+
+
+def test_llm_tool_returns_safe_error_when_execution_fails(
+    tmp_path: Path,
+) -> None:
+    service, _ = build_service(tmp_path)
+    service.lookup.by_invoice_number = Mock(
+        side_effect=RuntimeError("Database unavailable")
+    )
+    client = FakeToolCallingClient(
+        [
+            make_completion(
+                SimpleNamespace(
+                    content=None,
+                    tool_calls=[
+                        make_tool_call(
+                            "lookup_invoice",
+                            '{"invoice_number":"INV-9999"}',
+                        )
+                    ],
+                )
+            ),
+            make_completion(
+                SimpleNamespace(
+                    content="The invoice lookup could not be completed.",
+                    tool_calls=None,
+                )
+            ),
+        ]
+    )
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("Find the stored invoice record")
+
+    assert response is None
+    tool_message = client.requests[1]["messages"][-1]
+    assert (
+        '"error": "The requested read-only tool call failed."'
+        in (tool_message["content"])
+    )
+
+
+def test_llm_tool_stops_after_three_completion_attempts(
+    tmp_path: Path,
+) -> None:
+    service, _ = build_service(tmp_path)
+    repeated_tool_call = make_completion(
+        SimpleNamespace(
+            content=None,
+            tool_calls=[
+                make_tool_call(
+                    "lookup_invoice",
+                    '{"invoice_number":"INV-9999"}',
+                )
+            ],
+        )
+    )
+    client = FakeToolCallingClient([repeated_tool_call] * 3)
+    service.llm_client = client
+    service.model = "test-model"
+
+    response = service._llm_tool_answer("Find the stored invoice record")
+
+    assert response is None
+    assert len(client.requests) == 3

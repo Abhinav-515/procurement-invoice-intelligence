@@ -1,6 +1,7 @@
 import inspect
 import json
 from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Annotated, Any
@@ -95,7 +96,19 @@ def create_app(
 ) -> FastAPI:
     configure_logging()
     configuration = settings or get_settings()
+    owns_services = services is None
     application_services = services or create_application_services(configuration)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            if owns_services:
+                try:
+                    application_services.vector_store.close()
+                finally:
+                    application_services.client.close()
 
     app = FastAPI(
         title=configuration.app_name,
@@ -103,6 +116,7 @@ def create_app(
         description=(
             "Invoice extraction, document ingestion, and grounded question answering."
         ),
+        lifespan=lifespan,
     )
 
     if configuration.rate_limit_enabled:
@@ -118,10 +132,9 @@ def create_app(
     app.state.services = application_services
     invoice_lookup = InvoiceLookupTool(application_services.repository)
     invoice_query = InvoiceQueryTool(application_services.repository)
-    conversation_store = (
-        getattr(application_services, "conversation_store", None)
-        or ConversationStore(":memory:")
-    )
+    conversation_store = getattr(
+        application_services, "conversation_store", None
+    ) or ConversationStore(":memory:")
 
     def _resolve_history(
         conversation_id: str | None,
@@ -407,6 +420,7 @@ def create_app(
                                 )
                             yield _format_sse("done", done_payload)
                 else:
+
                     def _run_rag() -> Any:
                         if history and _accepts_history(application_services.rag.ask):
                             return application_services.rag.ask(
@@ -521,6 +535,7 @@ def create_app(
                                 )
                             yield _format_sse("done", done_payload)
                 else:
+
                     def _run_agent() -> Any:
                         if history and _accepts_history(agent.answer):
                             return agent.answer(request.question, history=history)

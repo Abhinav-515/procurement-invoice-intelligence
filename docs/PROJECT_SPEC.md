@@ -16,7 +16,7 @@ This project builds an AI-assisted system that automates invoice understanding a
 - Identify missing information and potential inconsistencies.
 - Retrieve relevant procurement policies and supporting documents.
 - Answer procurement questions using grounded evidence and citations.
-- Provide deterministic tools for invoice and vendor queries.
+- Provide deterministic invoice/vendor operations and safely validated LLM-selected read-only invoice tools.
 - Expose the system through a tested API.
 
 ## 3. Functional Scope
@@ -55,11 +55,11 @@ Use Pydantic models and schema validation.
 
 ### 3.5 Agent Tools
 
-Provide validated deterministic tools for:
-- Invoice lookup.
-- Vendor lookup.
-- Invoice calculations.
-- Structured database queries.
+Provide a deterministic safety router and validated tool execution:
+- Deterministic invoice lookup, vendor lookup, and financial calculations.
+- LLM-selected read-only invoice lookup and structured invoice queries for eligible general questions.
+- Strict Pydantic argument validation and an explicit tool allowlist; reject unknown tools and invalid arguments.
+- Keep payment, approval, release, and other write operations outside the agent.
 
 ### 3.6 Evaluation
 
@@ -144,6 +144,6 @@ Implementation proceeded incrementally:
 3. Validation and SQLite persistence.
 4. Document ingestion and hybrid retrieval.
 5. Grounded RAG and citation validation.
-6. Deterministic tools and agent routing.
+6. Deterministic tools, safety routing, and allowlisted LLM tool calling.
 7. Evaluation and regression tests.
 8. FastAPI integration and Docker packaging.

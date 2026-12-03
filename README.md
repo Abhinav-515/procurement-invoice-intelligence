@@ -19,8 +19,8 @@ The system combines LLM-based document understanding with deterministic Python v
 - Procurement document ingestion, deterministic chunking, and dense vector storage in Qdrant.
 - Hybrid retrieval combining BM25 lexical search and Qdrant dense vector search via Reciprocal Rank Fusion (RRF).
 - Evidence-grounded RAG answers with strict citation validation and abstention when evidence is insufficient.
-- Deterministic invoice lookup, vendor lookup, structured query/Pandas summary, and financial calculation tools.
-- Keyword-based agent router with safety refusals for payment/approval requests and multi-turn conversational context.
+- Deterministic invoice/vendor lookup and financial calculation tools, plus structured invoice queries.
+- Deterministic safety router with payment/approval refusals; eligible general questions can use LLM-selected, read-only invoice tools with strict Pydantic argument validation and an explicit tool allowlist.
 - Evaluation metrics and reproducible offline evaluation runner (`extraction`, `retrieval`, `routing`, `tool_execution`, `citations`, `faithfulness`, `answer_relevance`).
 - FastAPI endpoints with SQLite-backed conversation context and SSE streaming support.
 - Structured JSON logging and Docker packaging.
@@ -93,7 +93,7 @@ procurement-invoice-intelligence/
   uses a deterministic stub LLM and hash embeddings. It is a regression test of
   the pipeline wiring, not a measure of real model answer quality. Faithfulness
   and answer-relevance are token-overlap heuristics, not LLM-judge scores.
-- **Agent routing** is a deterministic keyword router, not LLM tool calling.
+- **Agent tool selection:** deterministic routing handles explicit invoice/vendor/calculation requests and safety refusals. For eligible general questions, an LLM may select only the allowlisted read-only invoice lookup and structured invoice query tools. Tool arguments are validated with Pydantic; financial calculations remain deterministic Python operations.
 - **Concurrency:** the app uses the synchronous OpenAI client (streaming runs in
   a worker thread), and embedded Qdrant supports a single process only.
 - **TTFT:** only streaming calls measure Time-to-First-Token. Non-streaming
@@ -149,7 +149,7 @@ Then open `http://127.0.0.1:8000/docs` (or `http://localhost:8000/docs`).
 - `GET /invoices/summary` — Pandas-backed currency/vendor summary over stored invoices
 - `POST /questions` — Evidence-grounded policy Q&A (supports `conversation_id` and `history`)
 - `POST /questions/stream` — Server-Sent Events (SSE) streaming policy Q&A
-- `POST /agent/ask` — Routed agent endpoint across safety refusals, deterministic tools, and grounded RAG (supports `conversation_id` and `history`)
+- `POST /agent/ask` — Routed agent endpoint across safety refusals, deterministic tools, eligible LLM-selected read-only invoice tools, and grounded RAG (supports `conversation_id` and `history`)
 - `POST /agent/ask/stream` — Server-Sent Events (SSE) streaming agent endpoint
 - `GET /conversations/{conversation_id}` & `DELETE /conversations/{conversation_id}` — Inspect or clear conversation history
 

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import inspect
+import json
 import logging
 import re
 from collections.abc import Iterator, Sequence
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from openai import OpenAI
+from pydantic import BaseModel, ConfigDict, Field
 
 from procurement_invoice_intelligence.agent.router import (
     _INVOICE_NUMBER,
@@ -25,6 +27,7 @@ from procurement_invoice_intelligence.storage.conversation_store import (
 from procurement_invoice_intelligence.tools import (
     FinancialCalculatorTool,
     InvoiceLookupTool,
+    InvoiceQuery,
     InvoiceQueryTool,
 )
 
@@ -124,6 +127,16 @@ def _resolve_contextual_question(
     return question
 
 
+class InvoiceLookupArguments(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, str_strip_whitespace=True)
+
+    invoice_number: str = Field(min_length=1)
+
+
+class InvoiceQueryArguments(InvoiceQuery):
+    pass
+
+
 class AgentService:
     def __init__(
         self,
@@ -131,12 +144,16 @@ class AgentService:
         rag: Any,
         router: AgentRouter | None = None,
         top_k: int = 5,
+        llm_client: OpenAI | None = None,
+        model: str | None = None,
     ) -> None:
         if top_k <= 0:
             raise ValueError("top_k must be positive.")
 
         self.repository = repository
         self.rag = rag
+        self.llm_client = llm_client
+        self.model = model
         self.router = router or AgentRouter()
         self.top_k = top_k
         self.lookup = InvoiceLookupTool(repository)
@@ -186,6 +203,9 @@ class AgentService:
             case Route.INVOICE_QUERY:
                 return self._invoice_query(decision)
             case _:
+                planned = self._llm_tool_answer(question)
+                if planned is not None:
+                    return planned
                 return self._retrieve(question, history)
 
     def stream_answer(
@@ -203,6 +223,17 @@ class AgentService:
             vendor_name=decision.vendor_name,
         )
         yield AgentStreamEvent(event="route", route=decision.route)
+
+        if decision.route is Route.RETRIEVE:
+            planned = self._llm_tool_answer(question)
+            if planned is not None:
+                yield AgentStreamEvent(event="delta", delta=planned.message)
+                yield AgentStreamEvent(
+                    event="done",
+                    route=decision.route,
+                    response=planned,
+                )
+                return
 
         if decision.route is Route.RETRIEVE and hasattr(self.rag, "stream_ask"):
             stream_fn = self.rag.stream_ask
@@ -368,6 +399,144 @@ class AgentService:
                 "result": result.model_dump(mode="json"),
             },
         )
+
+    def _llm_tool_answer(self, question: str) -> AgentResponse | None:
+        if self.llm_client is None or not self.model:
+            return None
+
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "lookup_invoice",
+                    "description": (
+                        "Look up a stored invoice using its exact invoice number."
+                    ),
+                    "parameters": InvoiceLookupArguments.model_json_schema(),
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "query_invoices",
+                    "description": (
+                        "Search stored invoices using supported invoice filters."
+                    ),
+                    "parameters": InvoiceQueryArguments.model_json_schema(),
+                },
+            },
+        ]
+
+        messages: list[dict[str, Any]] = [
+            {
+                "role": "system",
+                "content": (
+                    "You are a read-only procurement invoice assistant. "
+                    "Use the available tools when stored invoice records are needed. "
+                    "Never claim to pay, approve, release, or modify an invoice. "
+                    "Never invent invoice data. If no tool is needed, do not answer; "
+                    "allow the application to use its grounded document retrieval "
+                    "fallback. After receiving tool results, "
+                    "answer only from those results."
+                ),
+            },
+            {"role": "user", "content": question},
+        ]
+
+        tool_results: list[dict[str, Any]] = []
+
+        try:
+            for _ in range(3):
+                completion = self.llm_client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    tools=tools,
+                    tool_choice="auto",
+                    parallel_tool_calls=False,
+                )
+
+                assistant_message = completion.choices[0].message
+                calls = assistant_message.tool_calls or []
+
+                if not calls:
+                    if not tool_results or not assistant_message.content:
+                        return None
+
+                    return AgentResponse(
+                        route=Route.RETRIEVE,
+                        answer_source="tool",
+                        message=assistant_message.content.strip(),
+                        data={"tool_results": tool_results},
+                    )
+
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": assistant_message.content,
+                        "tool_calls": [
+                            {
+                                "id": call.id,
+                                "type": "function",
+                                "function": {
+                                    "name": call.function.name,
+                                    "arguments": call.function.arguments,
+                                },
+                            }
+                            for call in calls
+                        ],
+                    }
+                )
+
+                for call in calls:
+                    name = call.function.name
+
+                    try:
+                        raw_arguments = json.loads(call.function.arguments)
+
+                        if name == "lookup_invoice":
+                            arguments = InvoiceLookupArguments.model_validate(
+                                raw_arguments
+                            )
+                            result = self.lookup.by_invoice_number(
+                                arguments.invoice_number
+                            )
+                        elif name == "query_invoices":
+                            arguments = InvoiceQueryArguments.model_validate(
+                                raw_arguments
+                            )
+                            result = self.query_tool.query(arguments)
+                        else:
+                            raise ValueError("Tool is not allowlisted.")
+
+                        result_data = result.model_dump(mode="json")
+                        tool_results.append({"tool": name, "result": result_data})
+                        tool_output = json.dumps(result_data)
+
+                    except Exception:
+                        _LOGGER.warning(
+                            "Invoice tool call rejected or failed: %s",
+                            name,
+                            exc_info=True,
+                        )
+                        tool_output = json.dumps(
+                            {"error": "The requested read-only tool call failed."}
+                        )
+
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call.id,
+                            "content": tool_output,
+                        }
+                    )
+
+        except Exception:
+            _LOGGER.exception(
+                "LLM tool planning failed; falling back to grounded retrieval."
+            )
+            return None
+
+        return None
 
     def _retrieve(
         self,

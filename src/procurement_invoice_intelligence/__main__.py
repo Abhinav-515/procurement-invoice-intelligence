@@ -29,6 +29,7 @@ def main() -> None:
         port=args.port,
         reload=args.reload,
         log_level=args.log_level,
+        lifespan="on",
     )
 
 
