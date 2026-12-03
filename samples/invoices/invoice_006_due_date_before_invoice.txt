@@ -1,0 +1,18 @@
+INVOICE
+
+Vendor: Blue Ridge Facilities Management
+Vendor ID: VND-6006
+Invoice Number: INV-4410
+Invoice Date: 2026-05-10
+Due Date: 2026-04-25
+Currency: USD
+
+Line Items
+1. Monthly cleaning service | Qty: 1 | Unit Price: 900.00 | Line Total: 900.00
+2. Window cleaning (per visit) | Qty: 2 | Unit Price: 150.00 | Line Total: 300.00
+
+Subtotal: 1200.00
+Tax (10%): 120.00
+Total: 1320.00
+
+Payment terms: Net 30

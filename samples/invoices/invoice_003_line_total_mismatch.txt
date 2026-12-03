@@ -1,0 +1,18 @@
+INVOICE
+
+Vendor: Harbor Logistics Group
+Vendor ID: VND-3003
+Invoice Number: INV-5501
+Invoice Date: 2026-04-02
+Due Date: 2026-05-02
+Currency: USD
+
+Line Items
+1. Pallet shipping | Qty: 5 | Unit Price: 120.00 | Line Total: 600.00
+2. Fuel surcharge | Qty: 2 | Unit Price: 30.00 | Line Total: 70.00
+
+Subtotal: 670.00
+Tax (10%): 67.00
+Total: 737.00
+
+Payment terms: Net 30

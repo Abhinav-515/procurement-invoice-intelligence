@@ -1,0 +1,24 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      PII_LLM_PROVIDER: ${PII_LLM_PROVIDER:-ollama}
+      PII_LLM_BASE_URL: ${PII_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      PII_LLM_MODEL: ${PII_LLM_MODEL:-llama3.2:3b}
+      PII_LLM_API_KEY: ${PII_LLM_API_KEY:-}
+      PII_EMBEDDING_MODEL: ${PII_EMBEDDING_MODEL:-nomic-embed-text:latest}
+      PII_EMBEDDING_DIMENSIONS: ${PII_EMBEDDING_DIMENSIONS:-768}
+      PII_DATABASE_PATH: /app/data/invoices.db
+      PII_QDRANT_PATH: /app/data/qdrant
+      PII_QDRANT_COLLECTION: ${PII_QDRANT_COLLECTION:-procurement_documents}
+    volumes:
+      - pii_data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  pii_data:

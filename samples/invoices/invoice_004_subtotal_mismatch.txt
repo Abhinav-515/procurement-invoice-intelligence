@@ -1,0 +1,18 @@
+INVOICE
+
+Vendor: Summit Tech Rentals LLC
+Vendor ID: VND-4004
+Invoice Number: INV-7742
+Invoice Date: 2026-04-10
+Due Date: 2026-05-10
+Currency: GBP
+
+Line Items
+1. Laptop rental (per month) | Qty: 3 | Unit Price: 200.00 | Line Total: 600.00
+2. Docking station rental (per month) | Qty: 3 | Unit Price: 25.00 | Line Total: 75.00
+
+Subtotal: 700.00
+Tax (20%): 140.00
+Total: 840.00
+
+Payment terms: Net 30

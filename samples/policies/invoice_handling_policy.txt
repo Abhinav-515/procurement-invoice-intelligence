@@ -1,0 +1,28 @@
+INVOICE HANDLING POLICY
+Document ID: POL-INV-002
+Effective date: 2026-01-01
+
+1. Receipt of invoices
+1.1 All invoices must be sent to the accounts payable mailbox. Invoices received by individual employees must be forwarded within 2 business days.
+
+2. Three-way match
+2.1 Before payment, each invoice must be matched against the purchase order and the goods receipt note.
+2.2 Quantity differences of more than 2 percent between the invoice and the goods receipt must be investigated before payment.
+
+3. Duplicate invoices
+3.1 An invoice with the same invoice number and vendor as an existing invoice is a potential duplicate and must be placed on hold.
+3.2 A potential duplicate may only be released by a senior accounts payable analyst after written confirmation from the vendor.
+
+4. Arithmetic errors
+4.1 Invoices whose line totals, subtotal or grand total do not add up must be returned to the vendor for correction.
+4.2 The company does not correct vendor invoices on the vendor's behalf.
+
+5. Payment terms
+5.1 The standard payment term is net 30 days from the invoice date.
+5.2 Early payment discounts of 2 percent are accepted only when payment is made within 10 days.
+
+6. Disputes
+6.1 Invoice disputes must be logged within 5 business days of receipt and are escalated to the Finance Manager if unresolved after 15 business days.
+
+7. Human review
+7.1 Invoice approval and payment release are always performed by a person. Automated tools may only flag issues and must not approve or pay invoices.

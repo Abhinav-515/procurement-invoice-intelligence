@@ -1,0 +1,22 @@
+VENDOR ONBOARDING POLICY
+Document ID: POL-VEND-003
+Effective date: 2026-01-01
+
+1. Vendor registration
+1.1 Every new vendor must complete the vendor registration form and be assigned a vendor ID before the first purchase order is issued.
+
+2. Required documents
+2.1 New vendors must provide a valid tax registration certificate and a signed code of conduct.
+2.2 Vendors supplying services above 50,000 USD per year must also provide proof of liability insurance.
+
+3. Verification
+3.1 The Procurement team must verify the vendor's legal name and registered address against an official business registry within 5 business days of registration.
+
+4. Banking details
+4.1 Changes to a vendor's bank account details must be confirmed by a call-back to a known vendor contact using a phone number already on file.
+4.2 Bank detail changes requested by email alone must not be actioned.
+4.3 After a bank detail change, the first payment must be reviewed by the Finance Manager.
+
+5. Vendor review
+5.1 Active vendors are reviewed every 12 months.
+5.2 Vendors with no transactions for 24 months are marked inactive.

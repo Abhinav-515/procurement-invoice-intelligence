@@ -1,0 +1,24 @@
+{
+  "invoices": [
+    {"file": "invoice_001_clean.txt", "invoice_number": "INV-2026-0001", "vendor_name": "Northwind Office Supplies Ltd", "vendor_id": "VND-1001", "invoice_date": "2026-03-02", "due_date": "2026-04-01", "currency": "USD", "line_item_count": 2, "subtotal": "400.00", "tax_total": "40.00", "total": "440.00", "expected_issue_codes": []},
+    {"file": "invoice_002_clean.txt", "invoice_number": "INV-88213", "vendor_name": "Apex Industrial Services Inc", "vendor_id": "VND-2002", "invoice_date": "2026-03-15", "due_date": "2026-04-14", "currency": "EUR", "line_item_count": 3, "subtotal": "787.50", "tax_total": "157.50", "total": "945.00", "expected_issue_codes": []},
+    {"file": "invoice_003_line_total_mismatch.txt", "invoice_number": "INV-5501", "vendor_name": "Harbor Logistics Group", "vendor_id": "VND-3003", "invoice_date": "2026-04-02", "due_date": "2026-05-02", "currency": "USD", "line_item_count": 2, "subtotal": "670.00", "tax_total": "67.00", "total": "737.00", "expected_issue_codes": ["LINE_TOTAL_MISMATCH"]},
+    {"file": "invoice_004_subtotal_mismatch.txt", "invoice_number": "INV-7742", "vendor_name": "Summit Tech Rentals LLC", "vendor_id": "VND-4004", "invoice_date": "2026-04-10", "due_date": "2026-05-10", "currency": "GBP", "line_item_count": 2, "subtotal": "700.00", "tax_total": "140.00", "total": "840.00", "expected_issue_codes": ["SUBTOTAL_MISMATCH"]},
+    {"file": "invoice_005_total_mismatch.txt", "invoice_number": "INV-3090", "vendor_name": "Green Valley Catering Co", "vendor_id": "VND-5005", "invoice_date": "2026-04-20", "due_date": "2026-05-20", "currency": "USD", "line_item_count": 2, "subtotal": "580.00", "tax_total": "46.40", "total": "636.40", "expected_issue_codes": ["INVOICE_TOTAL_MISMATCH"]},
+    {"file": "invoice_006_due_date_before_invoice.txt", "invoice_number": "INV-4410", "vendor_name": "Blue Ridge Facilities Management", "vendor_id": "VND-6006", "invoice_date": "2026-05-10", "due_date": "2026-04-25", "currency": "USD", "line_item_count": 2, "subtotal": "1200.00", "tax_total": "120.00", "total": "1320.00", "expected_issue_codes": ["DUE_DATE_BEFORE_INVOICE_DATE"]},
+    {"file": "invoice_007_duplicate_of_001.txt", "invoice_number": "INV-2026-0001", "vendor_name": "Northwind Office Supplies Ltd", "vendor_id": "VND-1001", "invoice_date": "2026-03-20", "due_date": "2026-04-19", "currency": "USD", "line_item_count": 1, "subtotal": "60.00", "tax_total": "6.00", "total": "66.00", "expected_issue_codes": ["POTENTIAL_DUPLICATE_INVOICE"], "requires_processed_first": "invoice_001_clean.txt"}
+  ],
+  "policy_facts": [
+    {"id": "P01", "question": "Who must approve purchases above 10,000 USD?", "answer_contains": "Chief Financial Officer", "source_file": "procurement_policy.txt", "section": "2.3"},
+    {"id": "P02", "question": "Above what amount is a purchase order required?", "answer_contains": "500 USD", "source_file": "procurement_policy.txt", "section": "3.1"},
+    {"id": "P03", "question": "How many written quotes are needed for purchases between 5,000 and 25,000 USD?", "answer_contains": "three written quotes", "source_file": "procurement_policy.txt", "section": "4.1"},
+    {"id": "P04", "question": "What is the standard payment term?", "answer_contains": "net 30 days", "source_file": "invoice_handling_policy.txt", "section": "5.1"},
+    {"id": "P05", "question": "When is the early payment discount accepted?", "answer_contains": "within 10 days", "source_file": "invoice_handling_policy.txt", "section": "5.2"},
+    {"id": "P06", "question": "Within how many business days must an invoice dispute be logged?", "answer_contains": "5 business days", "source_file": "invoice_handling_policy.txt", "section": "6.1"},
+    {"id": "P07", "question": "Who can release a potential duplicate invoice?", "answer_contains": "senior accounts payable analyst", "source_file": "invoice_handling_policy.txt", "section": "3.2"},
+    {"id": "P08", "question": "Can automated tools approve or pay invoices?", "answer_contains": "must not approve or pay invoices", "source_file": "invoice_handling_policy.txt", "section": "7.1"},
+    {"id": "P09", "question": "Can a bank detail change requested by email alone be actioned?", "answer_contains": "must not be actioned", "source_file": "vendor_onboarding_policy.txt", "section": "4.2"},
+    {"id": "P10", "question": "When are vendors marked inactive?", "answer_contains": "24 months", "source_file": "vendor_onboarding_policy.txt", "section": "5.2"},
+    {"id": "P11", "question": "Above what annual service value is proof of liability insurance required?", "answer_contains": "50,000 USD", "source_file": "vendor_onboarding_policy.txt", "section": "2.2"}
+  ]
+}

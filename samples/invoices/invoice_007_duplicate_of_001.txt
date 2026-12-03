@@ -1,0 +1,17 @@
+INVOICE
+
+Vendor: Northwind Office Supplies Ltd
+Vendor ID: VND-1001
+Invoice Number: INV-2026-0001
+Invoice Date: 2026-03-20
+Due Date: 2026-04-19
+Currency: USD
+
+Line Items
+1. Desktop stapler | Qty: 5 | Unit Price: 12.00 | Line Total: 60.00
+
+Subtotal: 60.00
+Tax (10%): 6.00
+Total: 66.00
+
+Payment terms: Net 30

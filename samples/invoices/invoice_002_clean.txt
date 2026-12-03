@@ -1,0 +1,19 @@
+INVOICE
+
+Vendor: Apex Industrial Services Inc
+Vendor ID: VND-2002
+Invoice Number: INV-88213
+Invoice Date: 2026-03-15
+Due Date: 2026-04-14
+Currency: EUR
+
+Line Items
+1. Hydraulic pump maintenance (hours) | Qty: 6 | Unit Price: 85.00 | Line Total: 510.00
+2. Replacement seal kit | Qty: 3 | Unit Price: 42.50 | Line Total: 127.50
+3. Safety inspection | Qty: 1 | Unit Price: 150.00 | Line Total: 150.00
+
+Subtotal: 787.50
+Tax (20%): 157.50
+Total: 945.00
+
+Payment terms: Net 30
