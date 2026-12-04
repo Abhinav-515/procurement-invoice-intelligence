@@ -8,7 +8,8 @@ from typing import Annotated, Any
 
 import anyio
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from procurement_invoice_intelligence.application import (
@@ -118,6 +119,13 @@ def create_app(
         ),
         lifespan=lifespan,
     )
+
+    static_dir = Path(__file__).parent / "static"
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    @app.get("/", include_in_schema=False)
+    async def dashboard() -> FileResponse:
+        return FileResponse(static_dir / "index.html")
 
     if configuration.rate_limit_enabled:
         app.add_middleware(

@@ -619,3 +619,61 @@ def test_llm_tool_stops_after_three_completion_attempts(
 
     assert response is None
     assert len(client.requests) == 3
+
+
+def build_clean_invoice_service(tmp_path: Path):
+    repository = InvoiceRepository(tmp_path / "clean-invoice.db")
+    pipeline = build_pipeline(repository)
+    pipeline.process(SAMPLES / "invoices" / "invoice_001_clean.txt")
+    rag = FakeRAG()
+    service = AgentService(repository=repository, rag=rag, top_k=3)
+    return service, rag
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        (
+            "What is the due date of invoice INV-2026-0001?",
+            "2026-04-01",
+        ),
+        (
+            "What is the total amount and due date of invoice INV-2026-0001?",
+            "USD 440.00",
+        ),
+        (
+            "What is the invoice date of INV-2026-0001?",
+            "2026-03-02",
+        ),
+        (
+            "What is the total amount of INV-2026-0001?",
+            "USD 440",
+        ),
+        (
+            "What is the subtotal of INV-2026-0001?",
+            "USD 400",
+        ),
+        (
+            "What is the tax amount of INV-2026-0001?",
+            "USD 40",
+        ),
+    ],
+)
+def test_invoice_lookup_answers_specific_field_questions(
+    tmp_path: Path, question: str, expected: str
+) -> None:
+    service, rag = build_clean_invoice_service(tmp_path)
+
+    response = service.answer(question)
+
+    assert response.route is Route.INVOICE_LOOKUP
+    assert expected in response.message
+    assert rag.calls == []
+
+
+def test_invoice_lookup_preserves_generic_status_answer(tmp_path: Path) -> None:
+    service, _ = build_clean_invoice_service(tmp_path)
+
+    response = service.answer("What is the status of INV-2026-0001?")
+
+    assert "passed validation with no issues" in response.message

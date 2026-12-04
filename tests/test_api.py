@@ -619,3 +619,36 @@ def test_injected_resources_are_not_closed_on_shutdown():
         assert closed == {"vector_store": False, "client": False}
 
     assert closed == {"vector_store": False, "client": False}
+
+
+def test_dashboard_endpoint_returns_html():
+    app = create_test_app(SimpleNamespace())
+
+    with TestClient(app) as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "ProcureIQ" in response.text
+
+
+def test_dashboard_stylesheet_is_served():
+    app = create_test_app(SimpleNamespace())
+
+    with TestClient(app) as client:
+        response = client.get("/static/styles.css")
+
+    assert response.status_code == 200
+    assert "text/css" in response.headers["content-type"]
+    assert ".sidebar" in response.text
+
+
+def test_dashboard_javascript_is_served():
+    app = create_test_app(SimpleNamespace())
+
+    with TestClient(app) as client:
+        response = client.get("/static/app.js")
+
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+    assert "loadDashboard" in response.text

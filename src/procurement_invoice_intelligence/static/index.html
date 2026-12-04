@@ -1,0 +1,158 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>ProcureIQ | Invoice Intelligence</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="/">
+                <span class="brand-mark">P</span>
+                <span>
+                    <strong>ProcureIQ</strong>
+                    <small>INVOICE INTELLIGENCE</small>
+                </span>
+            </a>
+
+            <div class="nav-label">WORKSPACE</div>
+            <nav class="navigation">
+                <a class="nav-link active" href="#overview"><span>▦</span> Overview</a>
+                <a class="nav-link" href="#invoices"><span>▤</span> Invoices</a>
+                <a class="nav-link" href="#upload"><span>⇧</span> Upload documents</a>
+                <a class="nav-link" href="#vendors"><span>◫</span> Vendor insights</a>
+                <a class="nav-link" href="#assistant"><span>✧</span> AI assistant</a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-status">
+                    <span class="status-dot" id="sidebar-status-dot"></span>
+                    <span>
+                        <strong id="sidebar-status-text">Checking API...</strong>
+                        <small>Backend connection</small>
+                    </span>
+                </div>
+                <div class="profile">
+                    <div class="avatar">PI</div>
+                    <span><strong>Procurement Team</strong><small>Workspace</small></span>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <div class="eyebrow">PROCUREMENT WORKSPACE / OVERVIEW</div>
+                    <h1>Invoice intelligence</h1>
+                    <p class="muted">Monitor invoices, validate financial records and get answers with AI.</p>
+                </div>
+                <div class="topbar-actions">
+                    <span class="date-label" id="today-label"></span>
+                    <a class="primary-button" href="#upload">＋ Upload invoice</a>
+                </div>
+            </header>
+
+            <section id="overview">
+                <div class="section-heading">
+                    <div><h2>Overview</h2><p class="muted">A snapshot of your invoice operations</p></div>
+                    <button class="secondary-button" id="refresh-button">↻ Refresh data</button>
+                </div>
+
+                <div class="metrics-grid">
+                    <article class="metric-card">
+                        <div class="metric-top"><span>Total invoices</span><span class="metric-icon blue">▤</span></div>
+                        <div class="metric-value" id="invoice-count">—</div>
+                        <div class="metric-foot">Saved invoice records</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-top"><span>Total invoice value</span><span class="metric-icon purple">₹</span></div>
+                        <div class="metric-value compact" id="invoice-value">—</div>
+                        <div class="metric-foot">Grouped by currency</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-top"><span>Validation issues</span><span class="metric-icon orange">!</span></div>
+                        <div class="metric-value" id="invalid-count">—</div>
+                        <div class="metric-foot">Records flagged during validation</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-top"><span>Vendors</span><span class="metric-icon green">◈</span></div>
+                        <div class="metric-value" id="vendor-count">—</div>
+                        <div class="metric-foot">Distinct vendors in summary</div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="content-grid">
+                <article class="panel upload-panel" id="upload">
+                    <div class="panel-heading">
+                        <div><h2>Upload an invoice</h2><p class="muted">Extract and validate invoice information</p></div>
+                        <span class="panel-icon">⇧</span>
+                    </div>
+                    <form id="upload-form">
+                        <label class="drop-zone" for="invoice-file">
+                            <span class="upload-icon">↑</span>
+                            <strong>Choose an invoice to upload</strong>
+                            <span class="muted">PDF, DOCX or TXT files</span>
+                            <span class="browse-label">Browse files</span>
+                            <input id="invoice-file" type="file" accept=".pdf,.docx,.txt" required>
+                        </label>
+                        <div class="selected-file" id="selected-file">No file selected</div>
+                        <button class="primary-button full-width" id="upload-button" type="submit">Extract and validate invoice</button>
+                    </form>
+                    <div class="feedback" id="upload-feedback" aria-live="polite"></div>
+                    <div class="result-card hidden" id="upload-result"></div>
+                </article>
+
+                <article class="panel" id="vendors">
+                    <div class="panel-heading">
+                        <div><h2>Vendor insights</h2><p class="muted">Invoice distribution by vendor</p></div>
+                        <span class="panel-icon">◫</span>
+                    </div>
+                    <div id="vendor-list" class="vendor-list">
+                        <div class="empty-state">Loading vendor information...</div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="panel invoice-panel" id="invoices">
+                <div class="panel-heading">
+                    <div><h2>Invoice summary</h2><p class="muted">Saved invoice totals grouped by vendor and currency</p></div>
+                    <span class="live-label"><span class="status-dot"></span> Live data</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Vendor</th><th>Currency</th><th>Invoices</th><th>Validation issues</th><th>Total amount</th></tr></thead>
+                        <tbody id="invoice-table-body">
+                            <tr><td colspan="5" class="empty-state">Loading invoice summary...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel assistant-panel" id="assistant">
+                <div class="panel-heading">
+                    <div><h2>AI procurement assistant</h2><p class="muted">Ask questions about invoices and procurement policies</p></div>
+                    <span class="ai-label">✧ AI POWERED</span>
+                </div>
+                <div class="chat-messages" id="chat-messages" aria-live="polite">
+                    <div class="assistant-message">Hello! I can help you investigate invoices, understand validation issues and answer questions about procurement policies. What would you like to know?</div>
+                </div>
+                <form class="chat-form" id="chat-form">
+                    <input id="chat-input" type="text" placeholder="Ask about an invoice or procurement policy..." required>
+                    <button class="primary-button" id="chat-button" type="submit">Send ↗</button>
+                </form>
+                <div class="chat-hint">AI responses are grounded in the information available to the application.</div>
+            </section>
+
+            <footer class="footer">
+                <span>ProcureIQ · Procurement & Invoice Intelligence</span>
+                <span>Powered by your local API</span>
+            </footer>
+        </main>
+    </div>
+    <script src="/static/app.js" defer></script>
+</body>
+</html>

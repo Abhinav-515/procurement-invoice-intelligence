@@ -195,7 +195,7 @@ class AgentService:
                     message=REFUSAL_MESSAGE,
                 )
             case Route.INVOICE_LOOKUP:
-                return self._invoice_lookup(decision)
+                return self._invoice_lookup(decision, question)
             case Route.RECALCULATE:
                 return self._recalculate(decision)
             case Route.VENDOR_LOOKUP:
@@ -277,7 +277,7 @@ class AgentService:
                     message=REFUSAL_MESSAGE,
                 )
             case Route.INVOICE_LOOKUP:
-                response = self._invoice_lookup(decision)
+                response = self._invoice_lookup(decision, question)
             case Route.RECALCULATE:
                 response = self._recalculate(decision)
             case Route.VENDOR_LOOKUP:
@@ -290,7 +290,7 @@ class AgentService:
         yield AgentStreamEvent(event="delta", delta=response.message)
         yield AgentStreamEvent(event="done", route=decision.route, response=response)
 
-    def _invoice_lookup(self, decision: RouteDecision) -> AgentResponse:
+    def _invoice_lookup(self, decision: RouteDecision, question: str) -> AgentResponse:
         number = _require(decision.invoice_number, "invoice_number")
         result = self.lookup.by_invoice_number(number)
 
@@ -299,10 +299,57 @@ class AgentService:
         else:
             stored = result.invoices[0]
             invoice = stored.invoice
+            lowered = question.casefold()
+            answers = []
+
+            if re.search(r"\bdue\s+date\b", lowered):
+                value = invoice.due_date
+                answers.append(
+                    f"The due date for invoice {invoice.invoice_number} is "
+                    f"{value.isoformat()}."
+                    if value is not None
+                    else f"No due date is recorded for {invoice.invoice_number}."
+                )
+
+            if re.search(r"\binvoice\s+date\b|\bwhen\s+was\b", lowered):
+                answers.append(
+                    f"The invoice date for {invoice.invoice_number} is "
+                    f"{invoice.invoice_date.isoformat()}."
+                )
+
+            if re.search(r"\bsubtotal\b", lowered):
+                answers.append(
+                    f"The subtotal for invoice {invoice.invoice_number} is "
+                    f"{invoice.currency} {invoice.subtotal}."
+                )
+
+            if re.search(r"\btax\b", lowered):
+                answers.append(
+                    f"The tax amount for invoice {invoice.invoice_number} is "
+                    f"{invoice.currency} {invoice.tax_total}."
+                )
+
+            if re.search(r"\btotal\b|\bamount\b", lowered) and not re.search(
+                r"\bsubtotal\b|\btax\b", lowered
+            ):
+                answers.append(
+                    f"The total amount for invoice {invoice.invoice_number} is "
+                    f"{invoice.currency} {invoice.total}."
+                )
+
+            if re.search(r"\bvendor\b|\bwho\b", lowered):
+                answers.append(
+                    f"Invoice {invoice.invoice_number} is from {invoice.vendor_name}."
+                )
+
             message = (
-                f"Invoice {invoice.invoice_number} from {invoice.vendor_name} "
-                f"({invoice.currency} {invoice.total}) "
-                f"{_describe_validation(stored)}."
+                " ".join(answers)
+                if answers
+                else (
+                    f"Invoice {invoice.invoice_number} from {invoice.vendor_name} "
+                    f"({invoice.currency} {invoice.total}) "
+                    f"{_describe_validation(stored)}."
+                )
             )
 
         return AgentResponse(

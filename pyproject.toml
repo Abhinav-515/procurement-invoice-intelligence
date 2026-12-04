@@ -44,6 +44,9 @@ pii-eval = "procurement_invoice_intelligence.evaluation.__main__:main"
 [tool.setuptools]
 package-dir = {"" = "src"}
 
+[tool.setuptools.package-data]
+procurement_invoice_intelligence = ["static/*.html", "static/*.css", "static/*.js"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
